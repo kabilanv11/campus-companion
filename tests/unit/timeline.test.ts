@@ -103,8 +103,16 @@ describe('meals', () => {
     const thu = mealsForDate('2026-11-05', referenceData).find((x) => x.meal === 'dinner')!.items!
     expect(thu.find((i) => i.name === 'Motichoor Ladoo')?.mark).toBe('sweet')
   })
+  it('December menu is picked up and marked', () => {
+    const marks = Object.fromEntries(mealsForDate('2026-12-07', referenceData).flatMap((x) => x.items!).map((i) => [i.name, i.mark])) // Monday
+    expect(marks['Poha']).toBe('veg')
+    expect(marks['Omelette']).toBe('nonveg')
+    expect(marks['Butter Chicken / Mutton Roganjosh']).toBe('nonveg')
+    const sat = mealsForDate('2026-12-05', referenceData).find((x) => x.meal === 'breakfast')!.items!
+    expect(sat.find((i) => i.name === 'Egg Bhurji')?.mark).toBe('nonveg')
+  })
   it('no menu file: meal times stay, dishes are null', () => {
-    const m = mealsForDate('2026-12-16', referenceData)
+    const m = mealsForDate('2027-01-06', referenceData)
     expect(m.map((x) => x.start)).toEqual(['08:00', '13:00', '17:00', '20:00'])
     expect(m.every((x) => x.items === null)).toBe(true)
   })
