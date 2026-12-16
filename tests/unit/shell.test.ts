@@ -7,13 +7,16 @@ import { parseTestNow } from '@/lib/clock'
 describe('router', () => {
   it('maps paths to tabs and pushed screens', () => {
     expect(parsePath('/')).toEqual({ tab: 'today' })
-    expect(parsePath('/tasks')).toEqual({ tab: 'tasks', screen: undefined })
-    expect(parsePath('/settings')).toEqual({ tab: 'more', screen: 'settings' })
+    expect(parsePath('/schedule')).toEqual({ tab: 'schedule', screen: undefined })
+    expect(parsePath('/settings')).toEqual({ tab: 'today', screen: 'settings' })
+    // Old links from before Tasks and More were removed land on Today.
+    expect(parsePath('/tasks')).toEqual({ tab: 'today' })
+    expect(parsePath('/more')).toEqual({ tab: 'today' })
     expect(parsePath('/nonsense')).toEqual({ tab: 'today' })
   })
 
   it('round-trips routes', () => {
-    for (const path of ['/', '/tasks', '/attendance', '/more', '/schedule', '/calendar', '/settings']) {
+    for (const path of ['/', '/schedule', '/attendance', '/calendar', '/settings']) {
       expect(toPath(parsePath(path))).toBe(path)
     }
   })

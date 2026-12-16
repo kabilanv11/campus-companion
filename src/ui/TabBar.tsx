@@ -3,9 +3,8 @@ import type { Tab } from '@/lib/router'
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'today', label: 'Today' },
-  { id: 'tasks', label: 'Tasks' },
+  { id: 'schedule', label: 'Schedule' },
   { id: 'attendance', label: 'Attendance' },
-  { id: 'more', label: 'More' },
 ]
 
 // design.md Bottom Bar: frosted canvas at 92% with 16px blur, hairline top, active tab a filled pill.

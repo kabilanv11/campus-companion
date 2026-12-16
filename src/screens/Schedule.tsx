@@ -9,7 +9,7 @@ import { dayNum, dayShort, monthLong } from '@/lib/format'
 import { useNow } from '@/lib/useNow'
 import { cn } from '@/lib/utils'
 import { CourseCode } from '@/ui/marks'
-import { BackLink, Page, PageTitle, SectionLabel } from '@/ui/Page'
+import { Page, PageTitle, SectionLabel } from '@/ui/Page'
 import { Dishes } from '@/ui/today/Timeline'
 
 const KIND_LABEL: Record<Session['kind'], string | null> = { regular: null, makeup: 'Makeup', extra: 'Extra class', guest: 'Guest lecture' }
@@ -20,7 +20,7 @@ function isOff(date: string): string | null {
   return r && r.kind !== 'outside-term' ? r.label : null
 }
 
-export function Schedule({ onBack }: { onBack: () => void }) {
+export function Schedule() {
   const today = istDate(useNow())
   const [picked, setPicked] = useState<string | null>(null)
   const date = picked ?? today
@@ -38,7 +38,6 @@ export function Schedule({ onBack }: { onBack: () => void }) {
 
   return (
     <Page>
-      <BackLink label="More" onClick={onBack} />
       <PageTitle>Daily schedule</PageTitle>
       <div className="mt-4">
         <WeekStrip start={thisWeek} selected={date} onPick={setPicked} label="This week" />

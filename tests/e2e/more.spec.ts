@@ -1,18 +1,14 @@
 import { expect, test } from '@playwright/test'
 
-test('More links open Schedule and Calendar, and back returns to More', async ({ page }) => {
-  await page.goto('/more?now=2026-10-14T08:00')
-  await expect(page.getByText('Next on the calendar')).toBeVisible()
-  await page.getByRole('button', { name: /Daily schedule/ }).click()
+test('Schedule and Calendar show the day and the term', async ({ page }) => {
+  await page.goto('/schedule?now=2026-10-14T08:00')
   await expect(page.getByTestId('schedule-class-MPI')).toContainText('Kishore Kumar Gangwani · G-6')
   await expect(page.getByTestId('schedule-meal-dinner')).toBeVisible()
   // Dussehra next week is struck through; picking it shows why there are no classes.
   await page.getByRole('button', { name: 'Tue 20, no classes' }).click()
   await expect(page.getByText('No classes · Dussehra')).toBeVisible()
-  await page.goBack()
-  await expect(page.getByRole('heading', { name: 'More' })).toBeVisible()
 
-  await page.getByRole('button', { name: /Academic calendar/ }).click()
+  await page.getByRole('button', { name: 'Academic calendar' }).click()
   await expect(page.getByTestId('today-line')).toBeVisible()
   await page.getByRole('radio', { name: 'Month' }).click()
   await expect(page.locator('[data-date="2026-11-04"]')).toHaveAttribute('data-mark', 'exam')
