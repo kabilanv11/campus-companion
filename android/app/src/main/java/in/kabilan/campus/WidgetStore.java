@@ -22,6 +22,8 @@ final class WidgetStore {
     private static final String SNAPSHOT = "snapshot";
     private static final String TOKEN = "token";
     private static final String MARKS = "marks";
+    private static final String ETAG = "etag";
+    private static final String DONE_TASKS = "done_tasks";
 
     private WidgetStore() {}
 
@@ -44,6 +46,51 @@ final class WidgetStore {
         } catch (JSONException e) {
             return null;
         }
+    }
+
+    static String etag(Context c) {
+        return prefs(c).getString(ETAG, null);
+    }
+
+    static void saveEtag(Context c, String etag) {
+        if (etag != null) prefs(c).edit().putString(ETAG, etag).apply();
+    }
+
+    /** Tasks ticked in the app; a snapshot built by the repo's Action doesn't know about them. */
+    static void saveDoneTasks(Context c, JSONArray ids) {
+        prefs(c).edit().putString(DONE_TASKS, ids == null ? "[]" : ids.toString()).apply();
+    }
+
+    /**
+     * Takes a snapshot built by the data repo's Action if it is newer than the one shown. It keeps the
+     * app's appearance setting and drops task lines ticked in the app. Returns true when it was taken.
+     */
+    static synchronized boolean saveRemote(Context c, JSONObject remote) {
+        JSONObject current = snapshot(c);
+        String at = remote.optString("generatedAt", "");
+        if (current != null && current.optString("generatedAt", "").compareTo(at) >= 0) return false;
+        try {
+            remote.put("theme", current == null ? "system" : current.optString("theme", "system"));
+            java.util.Set<String> done = new java.util.HashSet<>();
+            JSONArray ids = new JSONArray(prefs(c).getString(DONE_TASKS, "[]"));
+            for (int i = 0; i < ids.length(); i++) done.add(ids.optString(i));
+            JSONArray frames = remote.optJSONArray("frames");
+            for (int i = 0; frames != null && i < frames.length(); i++) {
+                JSONObject f = frames.getJSONObject(i);
+                JSONArray needs = f.optJSONArray("needs");
+                if (needs == null) continue;
+                JSONArray kept = new JSONArray();
+                for (int j = 0; j < needs.length(); j++) {
+                    JSONObject n = needs.getJSONObject(j);
+                    if (!done.contains(n.optString("task", ""))) kept.put(n);
+                }
+                f.put("needs", kept);
+            }
+        } catch (JSONException e) {
+            return false;
+        }
+        prefs(c).edit().putString(SNAPSHOT, remote.toString()).apply();
+        return true;
     }
 
     static String token(Context c) {

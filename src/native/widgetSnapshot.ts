@@ -45,6 +45,8 @@ export interface WidgetRow {
 export interface WidgetNeed {
   text: string
   value: string
+  /** Set on task lines, so the widget can hide one ticked on the phone after this snapshot was built. */
+  task?: string
 }
 
 export interface WidgetMeal {
@@ -77,6 +79,8 @@ export interface WidgetSession {
 export interface WidgetSnapshot {
   v: 1
   generatedAt: string
+  /** 'app' when the phone built it; 'repo' when the data repo's Action did (widget/snapshot.json). */
+  by?: 'app' | 'repo'
   /** Epoch ms after which the snapshot has run out. */
   until: number
   colors: Record<string, [string, string]>
@@ -95,6 +99,7 @@ export interface SnapshotInput {
   /** Open tasks, quizzes and exams (mail items included), as on Today's Needs you. */
   tasks?: Task[]
   theme?: 'system' | 'light' | 'dark'
+  by?: 'app' | 'repo'
 }
 
 const DAY_SHORT: Record<Weekday, string> = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' }
@@ -133,7 +138,7 @@ function dueLabel(t: Task, date: string): string {
 export function taskNeeds(tasks: Task[], date: string, minutes: number): WidgetNeed[] {
   return needsYou(tasks, date)
     .filter((t) => !((t.type === 'quiz' || t.type === 'exam') && (t.due! < date || (t.due === date && !!t.dueTime && toMinutes(t.dueTime) <= minutes))))
-    .map((t) => ({ text: t.title, value: dueLabel(t, date) }))
+    .map((t) => ({ text: t.title, value: dueLabel(t, date), task: t.id }))
 }
 
 function needsFor(date: string, minutes: number, ctx: SessionContext, tasks: Task[] = []): WidgetNeed[] {
@@ -239,6 +244,7 @@ export function buildWidgetSnapshot(input: SnapshotInput): WidgetSnapshot {
   return {
     v: 1,
     generatedAt: input.now.toISOString(),
+    by: input.by ?? 'app',
     until: istInstant(addDays(today, SNAPSHOT_DAYS)).getTime(),
     colors: COURSE_COLORS,
     theme: input.theme ?? 'system',

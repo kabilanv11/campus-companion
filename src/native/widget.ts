@@ -23,7 +23,7 @@ export interface WidgetMark {
 }
 
 interface CampusWidgetPlugin {
-  update(o: { snapshot: string; token: string | null }): Promise<void>
+  update(o: { snapshot: string; token: string | null; doneTasks: string[] }): Promise<void>
   takeMarks(): Promise<{ marks: WidgetMark[] }>
 }
 
@@ -59,7 +59,7 @@ export async function refreshWidget(database: CampusDB = db): Promise<void> {
     const mailIds = new Set(fromMail.map((t) => t.id))
     const tasks = [...local.filter((t) => !mailIds.has(t.id)), ...fromMail]
     const snapshot = buildWidgetSnapshot({ now: now(), data: referenceData, stored, overrides, tasks, theme: settings?.theme ?? 'system' })
-    await plugin.update({ snapshot: JSON.stringify(snapshot), token: token.get() })
+    await plugin.update({ snapshot: JSON.stringify(snapshot), token: token.get(), doneTasks: tasks.filter((t) => t.doneAt).map((t) => t.id) })
   } catch {
     // An older APK without the widget, or the widget isn't placed: nothing to do.
   }

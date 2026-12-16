@@ -119,7 +119,7 @@ final class WidgetSync {
         return putCode;
     }
 
-    private static HttpURLConnection open(String url, String token, String method) throws Exception {
+    static HttpURLConnection open(String url, String token, String method) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setRequestMethod(method);
         c.setConnectTimeout(8000);
@@ -131,7 +131,7 @@ final class WidgetSync {
         return c;
     }
 
-    private static String read(InputStream in) throws Exception {
+    static String read(InputStream in) throws Exception {
         try (InputStream s = in; ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             byte[] buf = new byte[8192];
             int n;

@@ -21,7 +21,13 @@ public class CampusWidgetPlugin extends Plugin {
             return;
         }
         WidgetStore.save(getContext(), snapshot, call.getString("token"));
+        try {
+            WidgetStore.saveDoneTasks(getContext(), call.getArray("doneTasks", new JSArray()));
+        } catch (Exception ignored) {
+            // an older app build: no ticks to carry
+        }
         CampusWidget.updateAll(getContext());
+        WidgetPull.schedule(getContext());
         call.resolve();
     }
 

@@ -30,9 +30,15 @@ public class CampusWidget extends AppWidgetProvider {
     private static final int COMPACT_BELOW_DP = 200;
 
     @Override
+    public void onEnabled(Context c) {
+        WidgetPull.schedule(c);
+    }
+
+    @Override
     public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
         for (int id : ids) render(c, m, id);
         scheduleNext(c);
+        WidgetPull.schedule(c);
     }
 
     @Override
@@ -42,6 +48,7 @@ public class CampusWidget extends AppWidgetProvider {
 
     @Override
     public void onDisabled(Context c) {
+        WidgetPull.cancel(c);
         AlarmManager am = c.getSystemService(AlarmManager.class);
         if (am != null) am.cancel(tickIntent(c));
     }
