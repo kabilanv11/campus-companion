@@ -20,6 +20,8 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
+      // Inside the Android app the files ship in the APK, and a service worker would only serve stale copies.
+      disable: process.env.CAPACITOR === '1',
       registerType: 'prompt',
       manifest: {
         name: 'Campus Companion',

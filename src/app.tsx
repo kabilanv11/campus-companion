@@ -19,8 +19,42 @@ import { Schedule } from '@/screens/Schedule'
 import { Calendar } from '@/screens/Calendar'
 import { Settings } from '@/screens/Settings'
 import { syncNow } from '@/sync/engine'
+import { checkForUpdate, installUpdate, isNative, type AvailableUpdate } from '@/native/updater'
+import { App as CapApp } from '@capacitor/app'
 
 const SYNC_EVERY_MS = 30 * 60 * 1000
+
+/** Android app: offers a newer APK from GitHub on open and on return, and handles the back button. */
+function useNativeShell() {
+  useEffect(() => {
+    if (!isNative()) return
+    const offer = (u: AvailableUpdate) =>
+      toast.custom(
+        () => (
+          <ToastPill
+            message="New version ready"
+            action="Install"
+            onAction={() =>
+              void installUpdate(u).then(
+                (r) => r === 'needs-permission' && toast.custom(() => <ToastPill message="Allow installs, then tap Install again" />, { id: 'apk-perm', duration: 6000 }),
+                () => toast.custom(() => <ToastPill message="Download failed. Try again later." />, { id: 'apk-fail', duration: 5000 }),
+              )
+            }
+          />
+        ),
+        { id: 'apk-update', duration: Infinity },
+      )
+    const check = () => void checkForUpdate().then((u) => u && offer(u), () => {})
+    check()
+    const onVisible = () => document.visibilityState === 'visible' && check()
+    document.addEventListener('visibilitychange', onVisible)
+    const back = CapApp.addListener('backButton', ({ canGoBack }) => (canGoBack ? window.history.back() : void CapApp.exitApp()))
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      void back.then((h) => h.remove())
+    }
+  }, [])
+}
 
 /** Syncs with the data repo on open, on return to the app, and every 30 minutes while it is open. */
 function useDataSync() {
@@ -59,6 +93,7 @@ export function App() {
 
   usePersistentStorage()
   useDataSync()
+  useNativeShell()
 
   const { needRefresh, reload } = useAppUpdate()
   useEffect(() => {
