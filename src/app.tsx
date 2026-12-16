@@ -72,7 +72,7 @@ function useDataSync() {
 
 /** Android app: hands the home-screen widget a fresh snapshot and takes its taps, on open and after each change. */
 function useWidget() {
-  const records = useLiveQuery(() => Promise.all([db.sessions.toArray(), db.courseOverrides.toArray()]))
+  const records = useLiveQuery(() => Promise.all([db.sessions.toArray(), db.courseOverrides.toArray(), db.settings.get('app')]))
   useEffect(() => {
     if (!isNative()) return
     const onVisible = () => document.visibilityState === 'visible' && void refreshWidget()

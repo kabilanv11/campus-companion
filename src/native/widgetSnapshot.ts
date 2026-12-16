@@ -79,6 +79,8 @@ export interface WidgetSnapshot {
   /** Epoch ms after which the snapshot has run out. */
   until: number
   colors: Record<string, [string, string]>
+  /** The app's appearance setting; the widget uses the same mode. */
+  theme: 'system' | 'light' | 'dark'
   /** Class rows' sessions, so a tap can write a full record; status is the one the app knows. */
   sessions: Record<string, WidgetSession>
   frames: WidgetFrame[]
@@ -89,6 +91,7 @@ export interface SnapshotInput {
   data: ReferenceData
   stored: StoredSession[]
   overrides: CourseOverride[]
+  theme?: 'system' | 'light' | 'dark'
 }
 
 const DAY_SHORT: Record<Weekday, string> = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' }
@@ -218,6 +221,7 @@ export function buildWidgetSnapshot(input: SnapshotInput): WidgetSnapshot {
     generatedAt: input.now.toISOString(),
     until: istInstant(addDays(today, SNAPSHOT_DAYS)).getTime(),
     colors: COURSE_COLORS,
+    theme: input.theme ?? 'system',
     sessions,
     frames: kept,
   }

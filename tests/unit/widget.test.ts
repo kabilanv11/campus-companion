@@ -53,6 +53,11 @@ describe('widget snapshot: class days', () => {
     expect(f.empty).toBeTruthy()
   })
 
+  it('carries the app’s appearance setting for the widget', () => {
+    expect(snap(at('2026-10-14', '08:00')).theme).toBe('system')
+    expect(buildWidgetSnapshot({ now: at('2026-10-14', '08:00'), data: referenceData, stored: [], overrides: [], theme: 'light' }).theme).toBe('light')
+  })
+
   it('shows the meal for the time of day, and tomorrow’s breakfast after dinner', () => {
     expect(mealAt('2026-10-14', 21 * 60 + 45, referenceData)?.name).toBe('Breakfast')
     expect(mealAt('2026-10-14', 15 * 60, referenceData)?.name).toBe('Snacks')

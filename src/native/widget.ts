@@ -53,8 +53,8 @@ export async function refreshWidget(database: CampusDB = db): Promise<void> {
   try {
     const { marks } = await plugin.takeMarks()
     if (marks.length && (await applyWidgetMarks(marks, database))) requestSync()
-    const [stored, overrides] = await Promise.all([database.sessions.toArray(), database.courseOverrides.toArray()])
-    const snapshot = buildWidgetSnapshot({ now: now(), data: referenceData, stored, overrides })
+    const [stored, overrides, settings] = await Promise.all([database.sessions.toArray(), database.courseOverrides.toArray(), database.settings.get('app')])
+    const snapshot = buildWidgetSnapshot({ now: now(), data: referenceData, stored, overrides, theme: settings?.theme ?? 'system' })
     await plugin.update({ snapshot: JSON.stringify(snapshot), token: token.get() })
   } catch {
     // An older APK without the widget, or the widget isn't placed: nothing to do.

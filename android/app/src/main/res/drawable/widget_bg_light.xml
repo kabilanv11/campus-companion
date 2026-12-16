@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fixed-mode copy of widget_bg, for when the app's own theme is set to Light or Dark. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#f2f5f4" />
+    <corners android:radius="16dp" />
+</shape>
