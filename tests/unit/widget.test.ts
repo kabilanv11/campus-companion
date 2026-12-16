@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import 'fake-indexeddb/auto'
 import { referenceData, type ReferenceData } from '@/data'
 import type { ExamItem } from '@/data/types'
-import { CampusDB, type StoredSession } from '@/db/schema'
+import { CampusDB, type StoredSession, type Task } from '@/db/schema'
+import { examTasks } from '@/db/hooks'
 import { applyWidgetMarks } from '@/native/widget'
 import { buildWidgetSnapshot, examPeriod, frameAt, mealAt, type WidgetSnapshot } from '@/native/widgetSnapshot'
 import { termSessions } from '@/domain/attendance'
@@ -69,6 +70,21 @@ describe('widget snapshot: class days', () => {
     const f = frame(snap(at('2026-10-14', '09:00'), referenceData, absences), '2026-10-14', '09:00')
     expect(f.needs.map((n) => n.text)).toContain('MPI can’t miss another')
     expect(f.needs.some((n) => /earlier class/.test(n.text))).toBe(true)
+  })
+  it('needs-you lines: quizzes, exams and work due, ahead of attendance, until a quiz starts', () => {
+    const quiz: ExamItem = { id: 'mac-quiz-4', type: 'quiz', title: 'MAC quiz 4', course: 'MAC', date: '2026-10-16', time: '17:35' }
+    const essay: Task = { id: 't1', title: 'ODC essay', type: 'assignment', due: '2026-10-13', createdAt: '2026-10-01T00:00:00.000Z' }
+    const later: ExamItem = { id: 'om-exam', type: 'exam', title: 'OM exam', course: 'OM', date: '2026-10-30' }
+    const tasks = [essay, ...examTasks([quiz, later], [])]
+    const s = buildWidgetSnapshot({ now: at('2026-10-14', '09:00'), data: referenceData, stored: [], overrides: [], tasks })
+    const wed = frame(s, '2026-10-14', '09:00').needs
+    expect(wed.slice(0, 2)).toEqual([{ text: 'ODC essay', value: 'Overdue' }, { text: 'MAC quiz 4', value: 'Fri 16' }])
+    expect(wed.some((n) => n.text === 'OM exam')).toBe(false)
+    expect(frame(s, '2026-10-15', '09:00').needs.find((n) => n.text === 'MAC quiz 4')?.value).toBe('Tomorrow')
+    expect(frame(s, '2026-10-16', '17:00').needs.find((n) => n.text === 'MAC quiz 4')?.value).toBe('5:35')
+    expect(frame(s, '2026-10-16', '17:40').needs.some((n) => n.text === 'MAC quiz 4')).toBe(false)
+    const ticked = buildWidgetSnapshot({ now: at('2026-10-14', '09:00'), data: referenceData, stored: [], overrides: [], tasks: [{ ...essay, doneAt: '2026-10-14T00:00:00.000Z' }] })
+    expect(frame(ticked, '2026-10-14', '09:00').needs.some((n) => n.text === 'ODC essay')).toBe(false)
   })
 })
 
