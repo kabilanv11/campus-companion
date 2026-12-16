@@ -11,6 +11,10 @@ export interface AppSettings {
   section: string
   createdAt: string
   lastExportAt?: string
+  /** Last successful sync with the data repo. */
+  lastSyncAt?: string
+  /** Why the last sync failed; cleared on success. */
+  syncError?: string
 }
 
 export interface CourseOverride {
@@ -19,6 +23,7 @@ export interface CourseOverride {
   professor?: string
   room?: string
   effectiveFrom: string
+  updatedAt?: string
 }
 
 export type SessionKind = 'regular' | 'makeup' | 'extra' | 'guest'
@@ -34,6 +39,17 @@ export interface StoredSession {
   venue?: string
   status?: SessionStatus
   markedAt?: string
+  /** Set on every change, here or in the data repo; the newer copy wins a sync. */
+  updatedAt?: string
+  /** Who wrote it, when not this phone: the chat or the mail check. */
+  source?: { by: 'chat' | 'mail'; subject?: string; url?: string; unconfirmed?: boolean }
+}
+
+/** The data repo's files as last seen, so a sync downloads only what changed and the app opens offline. */
+export interface RemoteFileRow {
+  path: string
+  sha: string
+  json: unknown
 }
 
 export type TaskType = 'assignment' | 'quiz' | 'reading' | 'exam' | 'other'
@@ -72,6 +88,7 @@ export class CampusDB extends Dexie {
   tasks!: EntityTable<Task, 'id'>
   clubEvents!: EntityTable<ClubEvent, 'id'>
   clubs!: EntityTable<Club, 'code'>
+  remoteFiles!: EntityTable<RemoteFileRow, 'path'>
 
   constructor(name = 'campus-companion') {
     super(name)
@@ -83,6 +100,7 @@ export class CampusDB extends Dexie {
       clubEvents: 'id, date',
       clubs: 'code',
     })
+    this.version(2).stores({ remoteFiles: 'path' })
     this.on('populate', (tx) => {
       tx.table('clubs').bulkAdd([
         { code: 'SAM', name: 'Samaritans' },

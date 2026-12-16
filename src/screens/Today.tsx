@@ -49,7 +49,7 @@ export function Today({ onSchedule, onBackup }: { onSchedule: () => void; onBack
     undoToast(`${dayLabel(date, model.today)} marked present`, undo)
   }
   const tick = async (t: Task) => {
-    const undo = await setTaskDone(t.id, true)
+    const undo = await setTaskDone(t.id, true, t)
     undoToast(`${taskTitle(t)} done`, undo)
   }
 
