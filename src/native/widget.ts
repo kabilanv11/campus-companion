@@ -4,6 +4,7 @@
 // widget itself when it can); the app takes the queue on open and writes those marks here too.
 import { registerPlugin } from '@capacitor/core'
 import { referenceData } from '@/data'
+import { examTasks } from '@/db/hooks'
 import { db, type CampusDB, type SessionKind, type SessionStatus, type StoredSession } from '@/db/schema'
 import { now } from '@/lib/clock'
 import { requestSync } from '@/sync/engine'
@@ -53,8 +54,11 @@ export async function refreshWidget(database: CampusDB = db): Promise<void> {
   try {
     const { marks } = await plugin.takeMarks()
     if (marks.length && (await applyWidgetMarks(marks, database))) requestSync()
-    const [stored, overrides, settings] = await Promise.all([database.sessions.toArray(), database.courseOverrides.toArray(), database.settings.get('app')])
-    const snapshot = buildWidgetSnapshot({ now: now(), data: referenceData, stored, overrides, theme: settings?.theme ?? 'system' })
+    const [stored, overrides, settings, local] = await Promise.all([database.sessions.toArray(), database.courseOverrides.toArray(), database.settings.get('app'), database.tasks.toArray()])
+    const fromMail = examTasks(referenceData.exams, local)
+    const mailIds = new Set(fromMail.map((t) => t.id))
+    const tasks = [...local.filter((t) => !mailIds.has(t.id)), ...fromMail]
+    const snapshot = buildWidgetSnapshot({ now: now(), data: referenceData, stored, overrides, tasks, theme: settings?.theme ?? 'system' })
     await plugin.update({ snapshot: JSON.stringify(snapshot), token: token.get() })
   } catch {
     // An older APK without the widget, or the widget isn't placed: nothing to do.

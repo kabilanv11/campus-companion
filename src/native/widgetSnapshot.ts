@@ -4,9 +4,10 @@
 // in force and draws it, so it stays right while the app is closed. See design.md, "Home-screen widget".
 import type { ReferenceData } from '@/data'
 import type { ExamItem } from '@/data/types'
-import type { CourseOverride, SessionKind, SessionStatus, StoredSession } from '@/db/schema'
+import type { CourseOverride, SessionKind, SessionStatus, StoredSession, Task } from '@/db/schema'
 import { attendanceByCourse, unmarked } from '@/domain/attendance'
 import { noClassReason, termOf } from '@/domain/calendar'
+import { needsYou } from '@/domain/tasks'
 import { mealsForDate, MEAL_LABEL } from '@/domain/meals'
 import { sessionsForDate, type Session, type SessionContext } from '@/domain/sessions'
 import { addDays, fromMinutes, istDate, istInstant, shortTime, toMinutes, weekday, type Weekday } from '@/domain/time'
@@ -91,6 +92,8 @@ export interface SnapshotInput {
   data: ReferenceData
   stored: StoredSession[]
   overrides: CourseOverride[]
+  /** Open tasks, quizzes and exams (mail items included), as on Today's Needs you. */
+  tasks?: Task[]
   theme?: 'system' | 'light' | 'dark'
 }
 
@@ -118,8 +121,23 @@ export function mealAt(date: string, minutes: number, data: ReferenceData): Widg
   }
 }
 
-function needsFor(date: string, minutes: number, ctx: SessionContext): WidgetNeed[] {
-  const out: WidgetNeed[] = []
+/** When a Needs-you task is due, said short: "5:35", "Tomorrow", "Fri 18", "Overdue". */
+function dueLabel(t: Task, date: string): string {
+  if (t.due! < date) return 'Overdue'
+  if (t.due === date) return t.dueTime ? shortTime(t.dueTime) : 'Today'
+  if (t.due === addDays(date, 1)) return 'Tomorrow'
+  return dayLabel(t.due!)
+}
+
+/** Today's Needs-you tasks at a moment. A quiz or exam leaves once it has started; other work stays until ticked. */
+export function taskNeeds(tasks: Task[], date: string, minutes: number): WidgetNeed[] {
+  return needsYou(tasks, date)
+    .filter((t) => !((t.type === 'quiz' || t.type === 'exam') && (t.due! < date || (t.due === date && !!t.dueTime && toMinutes(t.dueTime) <= minutes))))
+    .map((t) => ({ text: t.title, value: dueLabel(t, date) }))
+}
+
+function needsFor(date: string, minutes: number, ctx: SessionContext, tasks: Task[] = []): WidgetNeed[] {
+  const out: WidgetNeed[] = taskNeeds(tasks, date, minutes)
   for (const a of attendanceByCourse(date, ctx).values()) {
     if (a.left === 0) continue
     if (a.display.kind === 'short') out.push({ text: `${a.course} short by ${a.display.by}`, value: `−${a.display.by}` })
@@ -150,6 +168,8 @@ interface DayPlan {
   frameAt: (minutes: number) => Omit<WidgetFrame, 'at' | 'date'>
 }
 
+const taskStarts = (tasks: Task[] = [], date: string) => tasks.filter((t) => t.due === date && t.dueTime).map((t) => toMinutes(t.dueTime!))
+
 function planDay(date: string, input: SnapshotInput, sessionsOut: Record<string, WidgetSession>): DayPlan {
   const ctx: SessionContext = { data: input.data, stored: input.stored, overrides: input.overrides }
   const mealEnds = mealsForDate(date, input.data).map((m) => toMinutes(m.end))
@@ -162,7 +182,7 @@ function planDay(date: string, input: SnapshotInput, sessionsOut: Record<string,
     const todaysEnds = exams.filter((e) => e.date === date && e.time).map((e) => toMinutes(e.time!) + EXAM_MINUTES)
     return {
       date,
-      boundaries: [0, ...mealEnds, ...todaysEnds],
+      boundaries: [0, ...mealEnds, ...todaysEnds, ...taskStarts(input.tasks, date)],
       frameAt: (m) => {
         const written = (e: ExamItem) => e.date < date || (e.date === date && !!e.time && toMinutes(e.time) + EXAM_MINUTES <= m)
         const firstOpen = exams.find((e) => !written(e))
@@ -175,7 +195,7 @@ function planDay(date: string, input: SnapshotInput, sessionsOut: Record<string,
           next: e === firstOpen,
           exam: true,
         }))
-        return { exam: true, rows, empty: rows.length ? undefined : 'Exam timetable not in yet', needs: needsFor(date, m, ctx), meal: mealAt(date, m, input.data) }
+        return { exam: true, rows, empty: rows.length ? undefined : 'Exam timetable not in yet', needs: needsFor(date, m, ctx, input.tasks), meal: mealAt(date, m, input.data) }
       },
     }
   }
@@ -187,7 +207,7 @@ function planDay(date: string, input: SnapshotInput, sessionsOut: Record<string,
   const empty = reason && 'label' in reason ? reason.label : 'No classes today'
   return {
     date,
-    boundaries: [0, ...mealEnds, ...sessions.flatMap((s) => [toMinutes(s.start), toMinutes(s.end)])],
+    boundaries: [0, ...mealEnds, ...sessions.flatMap((s) => [toMinutes(s.start), toMinutes(s.end)]), ...taskStarts(input.tasks, date)],
     frameAt: (m) => {
       const firstOpen = sessions.find((s) => toMinutes(s.end) > m)
       const rows: WidgetRow[] = sessions.map((s) => ({
@@ -199,7 +219,7 @@ function planDay(date: string, input: SnapshotInput, sessionsOut: Record<string,
         next: s === firstOpen,
         ...(quizzes.has(s.id) ? { quiz: true } : {}),
       }))
-      return { exam: false, rows, empty: rows.length ? undefined : empty, needs: needsFor(date, m, ctx), meal: mealAt(date, m, input.data) }
+      return { exam: false, rows, empty: rows.length ? undefined : empty, needs: needsFor(date, m, ctx, input.tasks), meal: mealAt(date, m, input.data) }
     },
   }
 }

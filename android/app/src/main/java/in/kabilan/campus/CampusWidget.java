@@ -154,13 +154,17 @@ public class CampusWidget extends AppWidgetProvider {
             }
         }
 
-        // Needs-you lines: two at 4x3, one at 4x2.
+        // Needs-you lines: as many as fit while keeping two rows (one at 4x2); the last says how many more.
         JSONArray needs = frame.optJSONArray("needs");
-        int needCount = needs == null ? 0 : Math.min(needs.length(), compact ? 1 : 2);
-
-        // Fit: drop the earliest finished rows first, then the earliest of the rest.
         JSONObject meal = frame.optJSONObject("meal");
         int mealDp = meal == null ? 0 : compact ? 38 : 66;
+        int keepRows = Math.min(rows.size(), compact ? 1 : 2);
+        int needRoom = Math.max(1, (heightDp - 22 - mealDp - keepRows * 33) / 22);
+        int needTotal = needs == null ? 0 : needs.length();
+        int needCount = Math.min(needTotal, needRoom);
+        boolean needMore = needTotal > needCount;
+
+        // Fit: drop the earliest finished rows first, then the earliest of the rest.
         int roomDp = heightDp - 22 - mealDp - needCount * 22;
         int maxRows = Math.max(1, roomDp / 33);
         while (rows.size() > maxRows) {
@@ -238,8 +242,9 @@ public class CampusWidget extends AppWidgetProvider {
             JSONObject n = needs.optJSONObject(i);
             if (n == null) continue;
             RemoteViews line = new RemoteViews(pkg, R.layout.widget_need);
-            line.setTextViewText(R.id.need_text, n.optString("text"));
-            line.setTextViewText(R.id.need_value, n.optString("value"));
+            boolean last = needMore && i == needCount - 1;
+            line.setTextViewText(R.id.need_text, last ? (needTotal - needCount + 1) + " more in the app" : n.optString("text"));
+            line.setTextViewText(R.id.need_value, last ? "" : n.optString("value"));
             pal.text(line, R.id.need_text, R.color.w_urg);
             pal.text(line, R.id.need_value, R.color.w_urg);
             v.addView(R.id.w_needs, line);
