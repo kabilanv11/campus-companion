@@ -9,12 +9,11 @@ import { useAppUpdate, usePersistentStorage } from '@/sw-update'
 import { Toaster } from '@/components/ui/sonner'
 import { TabBar } from '@/ui/TabBar'
 import { Fab } from '@/ui/Fab'
+import { HeaderIcons } from '@/ui/HeaderIcons'
 import { ToastPill } from '@/ui/Toast'
 import { CaptureSheet, type CaptureRequest } from '@/ui/CaptureSheet'
 import { Today } from '@/screens/Today'
-import { Tasks } from '@/screens/Tasks'
 import { Attendance } from '@/screens/Attendance'
-import { More } from '@/screens/More'
 import { Schedule } from '@/screens/Schedule'
 import { Calendar } from '@/screens/Calendar'
 import { Settings } from '@/screens/Settings'
@@ -104,26 +103,24 @@ export function App() {
     })
   }, [needRefresh, reload])
 
-  const open = (screen: Pushed) => go({ tab: 'more', screen })
+  const open = (screen: Pushed) => go({ tab: route.tab, screen })
   const showFab = !route.screen
 
   return (
     <>
-      {route.screen === 'schedule' ? (
-        <Schedule onBack={back} />
-      ) : route.screen === 'calendar' ? (
+      {route.screen === 'calendar' ? (
         <Calendar onBack={back} />
       ) : route.screen === 'settings' ? (
         <Settings theme={theme} onTheme={(t) => updateSettings({ theme: t })} onBack={back} />
-      ) : route.tab === 'tasks' ? (
-        <Tasks onEdit={(task) => !task.id.startsWith('mail:') && capture({ task })} />
+      ) : route.tab === 'schedule' ? (
+        <Schedule />
       ) : route.tab === 'attendance' ? (
         <Attendance onAdd={(text) => capture({ text })} />
-      ) : route.tab === 'more' ? (
-        <More onOpen={open} />
       ) : (
-        <Today onSchedule={() => open('schedule')} onBackup={() => open('settings')} />
+        <Today onSchedule={() => go({ tab: 'schedule' })} onBackup={() => open('settings')} />
       )}
+
+      {!route.screen && <HeaderIcons onOpen={open} />}
 
       {showFab && <Fab onClick={() => capture()} />}
       <TabBar active={route.tab} onSelect={(tab) => go({ tab })} />

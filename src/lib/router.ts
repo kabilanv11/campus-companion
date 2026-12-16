@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
 
-// A small History API router: four tabs plus screens pushed from More.
+// A small History API router: three tabs, plus Calendar and Settings pushed from the header icons.
 // Android's back button pops a pushed screen; on a tab it leaves the app as usual.
 
-export type Tab = 'today' | 'tasks' | 'attendance' | 'more'
-export type Pushed = 'schedule' | 'calendar' | 'settings'
+export type Tab = 'today' | 'schedule' | 'attendance'
+export type Pushed = 'calendar' | 'settings'
 export type Route = { tab: Tab; screen?: Pushed }
 
-const TABS: Tab[] = ['today', 'tasks', 'attendance', 'more']
-const PUSHED: Pushed[] = ['schedule', 'calendar', 'settings']
+const TABS: Tab[] = ['today', 'schedule', 'attendance']
+const PUSHED: Pushed[] = ['calendar', 'settings']
 
 export function parsePath(pathname: string): Route {
   const [first, second] = pathname.split('/').filter(Boolean)
-  if (first && (PUSHED as string[]).includes(first)) return { tab: 'more', screen: first as Pushed }
+  if (first && (PUSHED as string[]).includes(first)) return { tab: 'today', screen: first as Pushed }
   if (first && (TABS as string[]).includes(first)) {
     const screen = second && (PUSHED as string[]).includes(second) ? (second as Pushed) : undefined
     return { tab: first as Tab, screen }

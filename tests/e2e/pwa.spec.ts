@@ -4,9 +4,7 @@ import { expect, test } from '@playwright/test'
 
 const SCREENS: [string, string][] = [
   ['/', 'Your day'],
-  ['/tasks', 'Tasks'],
   ['/attendance', 'Attendance'],
-  ['/more', 'More'],
   ['/schedule', 'Daily schedule'],
   ['/calendar', 'Academic calendar'],
   ['/settings', 'Settings'],
