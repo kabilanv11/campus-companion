@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.RemoteViews;
@@ -79,6 +80,22 @@ public class CampusWidget extends AppWidgetProvider {
 
     private static boolean night(Context c) {
         return (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    /** A context forced to light or dark, to read both versions of a colour. */
+    private static Context themed(Context c, boolean dark) {
+        Configuration conf = new Configuration(c.getResources().getConfiguration());
+        conf.uiMode = (conf.uiMode & ~Configuration.UI_MODE_NIGHT_MASK) | (dark ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO);
+        return c.createConfigurationContext(conf);
+    }
+
+    /**
+     * Sets a text colour that follows the launcher's light or dark mode. On Android 12 and later the
+     * launcher picks between the two itself, so the widget switches with the phone without a redraw.
+     */
+    private static void setColor(RemoteViews v, int id, int light, int dark, boolean nightNow) {
+        if (Build.VERSION.SDK_INT >= 31) v.setColorInt(id, "setTextColor", light, dark);
+        else v.setTextColor(id, nightNow ? dark : light);
     }
 
     private static PendingIntent openApp(Context c) {
@@ -180,9 +197,8 @@ public class CampusWidget extends AppWidgetProvider {
             statuses.remove(drop);
         }
 
-        int ink3 = c.getColor(R.color.w_ink3);
-        int ink2 = c.getColor(R.color.w_ink2);
-        int link = c.getColor(R.color.w_link);
+        Context lightCtx = themed(c, false);
+        Context darkCtx = themed(c, true);
         JSONObject colors = snap.optJSONObject("colors");
         for (int i = 0; i < rows.size(); i++) {
             JSONObject r = rows.get(i);
@@ -196,20 +212,23 @@ public class CampusWidget extends AppWidgetProvider {
                 row.setTextViewText(R.id.row_day, r.optString("day"));
             }
             row.setTextViewText(R.id.row_time, r.optString("time"));
-            row.setTextColor(R.id.row_time, r.optBoolean("next") ? link : ink2);
+            int timeColor = r.optBoolean("next") ? R.color.w_link : R.color.w_ink2;
+            setColor(row, R.id.row_time, lightCtx.getColor(timeColor), darkCtx.getColor(timeColor), dark);
             String course = r.optString("course");
             row.setTextViewText(R.id.row_code, course);
             row.setTextViewText(R.id.row_room, r.optString("room"));
             JSONArray pair = colors == null ? null : colors.optJSONArray(course);
-            int dot = ink3;
+            int dotLight = lightCtx.getColor(R.color.w_ink3);
+            int dotDark = darkCtx.getColor(R.color.w_ink3);
             if (pair != null) {
                 try {
-                    dot = Color.parseColor(pair.optString(dark ? 1 : 0));
+                    dotLight = Color.parseColor(pair.optString(0));
+                    dotDark = Color.parseColor(pair.optString(1));
                 } catch (IllegalArgumentException ignored) {
-                    dot = ink3;
+                    // keep the grey dot
                 }
             }
-            row.setTextColor(R.id.row_dot, dot);
+            setColor(row, R.id.row_dot, dotLight, dotDark, dark);
             if (r.optBoolean("quiz")) row.setViewVisibility(R.id.row_quiz, View.VISIBLE);
 
             boolean canMark = !exam && ended && status == null && !id.isEmpty();
