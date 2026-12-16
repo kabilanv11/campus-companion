@@ -3,7 +3,8 @@ import { now } from '@/lib/clock'
 import { fromMinutes, toMinutes } from '@/domain/time'
 import { referenceData } from '@/data'
 import { sessionsForDate, type Session } from '@/domain/sessions'
-import { db, type CampusDB, type TaskType, type SessionStatus, type StoredSession } from './schema'
+import { requestSync } from '@/sync/engine'
+import { db, type CampusDB, type Task, type TaskType, type SessionStatus, type StoredSession } from './schema'
 
 export type Undo = () => Promise<void>
 
@@ -16,23 +17,33 @@ export async function markSessions(sessions: Session[], status: SessionStatus): 
     ...(before[i] ?? { id: s.id, date: s.date, start: s.start, course: s.course, kind: s.kind }),
     status,
     markedAt,
+    updatedAt: markedAt,
+    source: undefined,
   }))
   await db.sessions.bulkPut(next)
+  requestSync()
   return async () => {
-    await db.transaction('rw', db.sessions, async () => {
-      const restore = before.filter((b): b is StoredSession => !!b)
-      const remove = ids.filter((_, i) => !before[i])
-      await db.sessions.bulkPut(restore)
-      await db.sessions.bulkDelete(remove)
-    })
+    // Undo writes the old state back with a new stamp, never a delete, so the repo copy follows.
+    const updatedAt = now().toISOString()
+    await db.sessions.bulkPut(
+      next.map((n, i) => {
+        const b = before[i]
+        return b ? { ...b, updatedAt } : { ...n, status: undefined, markedAt: undefined, updatedAt }
+      }),
+    )
+    requestSync()
   }
 }
 
-export async function setTaskDone(id: string, done: boolean): Promise<Undo> {
+export async function setTaskDone(id: string, done: boolean, task?: Task): Promise<Undo> {
   const before = await db.tasks.get(id)
-  await db.tasks.update(id, { doneAt: done ? now().toISOString() : undefined })
+  const doneAt = done ? now().toISOString() : undefined
+  // A quiz from the data repo has no local row yet: keep a copy here to hold its tick.
+  if (!before && task) await db.tasks.put({ ...task, doneAt })
+  else await db.tasks.update(id, { doneAt })
   return async () => {
     if (before) await db.tasks.put(before)
+    else if (task) await db.tasks.delete(id)
   }
 }
 
@@ -61,7 +72,9 @@ export async function saveDraft(d: Draft, existingTaskId?: string): Promise<Undo
       course: d.course!,
       kind: d.type === 'guest' ? 'guest' : d.makeup ? 'makeup' : 'extra',
       venue: d.venue,
+      updatedAt: now().toISOString(),
     })
+    requestSync()
     return
   }
   if (d.type === 'club') {
@@ -106,10 +119,12 @@ export async function setCourseField(course: string, field: 'professor' | 'room'
   const v = value.trim()
   if (!v) return
   await database.transaction('rw', database.courseOverrides, async () => {
+    const updatedAt = now().toISOString()
     const same = await database.courseOverrides.where({ course }).filter((o) => o.effectiveFrom === date).first()
-    if (same) await database.courseOverrides.update(same.id, { [field]: v })
-    else await database.courseOverrides.add({ id: crypto.randomUUID(), course, effectiveFrom: date, [field]: v })
+    if (same) await database.courseOverrides.update(same.id, { [field]: v, updatedAt })
+    else await database.courseOverrides.add({ id: crypto.randomUUID(), course, effectiveFrom: date, [field]: v, updatedAt })
   })
+  requestSync()
 }
 
 /** Adds a club; its code is the name without spaces or symbols, made unique. Returns the code, or null for an empty name. */

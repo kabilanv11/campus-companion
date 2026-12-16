@@ -93,3 +93,21 @@ export function validateCalendar(c: unknown): string[] {
   for (const b of Array.isArray(c.breaks) ? c.breaks : []) checkRange(e, b, 'breaks')
   return e
 }
+
+export function validateExams(x: unknown): string[] {
+  const e: string[] = []
+  if (!isObj(x)) return ['not an object']
+  check(e, x.schema_version === 1, 'schema_version must be 1')
+  check(e, Array.isArray(x.items), 'items missing')
+  for (const i of Array.isArray(x.items) ? x.items : []) {
+    const ok =
+      isObj(i) &&
+      typeof i.id === 'string' &&
+      typeof i.title === 'string' &&
+      ['quiz', 'exam', 'assignment', 'other'].includes(String(i.type)) &&
+      DATE.test(String(i.date)) &&
+      (i.time === undefined || TIME.test(String(i.time)))
+    check(e, ok, `bad item ${JSON.stringify(i)}`)
+  }
+  return e
+}

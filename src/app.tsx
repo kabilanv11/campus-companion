@@ -18,6 +18,23 @@ import { More } from '@/screens/More'
 import { Schedule } from '@/screens/Schedule'
 import { Calendar } from '@/screens/Calendar'
 import { Settings } from '@/screens/Settings'
+import { syncNow } from '@/sync/engine'
+
+const SYNC_EVERY_MS = 30 * 60 * 1000
+
+/** Syncs with the data repo on open, on return to the app, and every 30 minutes while it is open. */
+function useDataSync() {
+  useEffect(() => {
+    void syncNow()
+    const onVisible = () => document.visibilityState === 'visible' && void syncNow()
+    document.addEventListener('visibilitychange', onVisible)
+    const id = setInterval(() => void syncNow(), SYNC_EVERY_MS)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      clearInterval(id)
+    }
+  }, [])
+}
 
 export function App() {
   const { route, go, back } = useRouter()
@@ -41,6 +58,7 @@ export function App() {
   useEffect(() => watchSystemTheme(() => themeRef.current), [])
 
   usePersistentStorage()
+  useDataSync()
 
   const { needRefresh, reload } = useAppUpdate()
   useEffect(() => {
@@ -63,7 +81,7 @@ export function App() {
       ) : route.screen === 'settings' ? (
         <Settings theme={theme} onTheme={(t) => updateSettings({ theme: t })} onBack={back} />
       ) : route.tab === 'tasks' ? (
-        <Tasks onEdit={(task) => capture({ task })} />
+        <Tasks onEdit={(task) => !task.id.startsWith('mail:') && capture({ task })} />
       ) : route.tab === 'attendance' ? (
         <Attendance onAdd={(text) => capture({ text })} />
       ) : route.tab === 'more' ? (

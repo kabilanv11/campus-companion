@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils'
 import { ClubSquare, CourseDot } from '@/ui/marks'
 import { BackLink, Page, PageTitle, SectionLabel } from '@/ui/Page'
 import { BackupSection } from '@/ui/BackupSection'
+import { SyncSection } from '@/ui/SyncSection'
 import { Segmented } from '@/ui/Segmented'
 
 const THEMES: { id: ThemeSetting; label: string }[] = [
@@ -22,7 +23,8 @@ const THEMES: { id: ThemeSetting; label: string }[] = [
 const ROW = 'flex items-center justify-between gap-2.5 border-t border-line py-2.5 text-body first-of-type:border-t-0'
 
 export function Settings({ theme, onTheme, onBack }: { theme: ThemeSetting; onTheme: (t: ThemeSetting) => void; onBack: () => void }) {
-  const today = istDate(useNow())
+  const nowDate = useNow()
+  const today = istDate(nowDate)
   const user = useUserData()
   const [open, setOpen] = useState<string | null>(null)
   const [addingClub, setAddingClub] = useState(false)
@@ -126,6 +128,12 @@ export function Settings({ theme, onTheme, onBack }: { theme: ThemeSetting; onTh
               + Add club
             </button>
           )}
+        </Section>
+      )}
+
+      {user?.settings && (
+        <Section title="Data">
+          <SyncSection settings={user.settings} nowMs={nowDate.getTime()} />
         </Section>
       )}
 

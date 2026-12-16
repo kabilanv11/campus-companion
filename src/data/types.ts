@@ -75,3 +75,22 @@ export interface AcademicCalendar {
   /** Results and the next year's start, listed after the last term. */
   after_terms?: CalendarEvent[]
 }
+
+/** Quizzes, exams and deadlines that arrive by mail. Lives only in the data repo (exams.json). */
+export interface ExamItem {
+  id: string
+  type: 'quiz' | 'exam' | 'assignment' | 'other'
+  title: string
+  course?: string
+  date: string
+  time?: string
+  room?: string
+  /** The mail it came from. */
+  source?: { subject: string; url?: string }
+  updatedAt?: string
+}
+
+export interface ExamsFile {
+  schema_version: 1
+  items: ExamItem[]
+}

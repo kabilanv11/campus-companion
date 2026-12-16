@@ -22,7 +22,7 @@ export function Tasks({ onEdit }: { onEdit: (t: Task) => void }) {
   if (!groups) return <Page>{null}</Page>
 
   const tick = async (t: Task) => {
-    const undo = await setTaskDone(t.id, !t.doneAt)
+    const undo = await setTaskDone(t.id, !t.doneAt, t)
     if (!t.doneAt) undoToast(`${taskTitle(t)} done`, undo)
   }
   const sections: [string, Task[], boolean][] = [
