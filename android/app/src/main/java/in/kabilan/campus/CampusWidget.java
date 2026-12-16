@@ -7,10 +7,8 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.RemoteViews;
@@ -78,26 +76,6 @@ public class CampusWidget extends AppWidgetProvider {
         am.setAndAllowWhileIdle(AlarmManager.RTC, next + 1000, tickIntent(c));
     }
 
-    private static boolean night(Context c) {
-        return (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-    }
-
-    /** A context forced to light or dark, to read both versions of a colour. */
-    private static Context themed(Context c, boolean dark) {
-        Configuration conf = new Configuration(c.getResources().getConfiguration());
-        conf.uiMode = (conf.uiMode & ~Configuration.UI_MODE_NIGHT_MASK) | (dark ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO);
-        return c.createConfigurationContext(conf);
-    }
-
-    /**
-     * Sets a text colour that follows the launcher's light or dark mode. On Android 12 and later the
-     * launcher picks between the two itself, so the widget switches with the phone without a redraw.
-     */
-    private static void setColor(RemoteViews v, int id, int light, int dark, boolean nightNow) {
-        if (Build.VERSION.SDK_INT >= 31) v.setColorInt(id, "setTextColor", light, dark);
-        else v.setTextColor(id, nightNow ? dark : light);
-    }
-
     private static PendingIntent openApp(Context c) {
         Intent i = new Intent(c, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         return PendingIntent.getActivity(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -146,7 +124,8 @@ public class CampusWidget extends AppWidgetProvider {
         if (heightDp <= 0) heightDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 282);
         boolean compact = heightDp < COMPACT_BELOW_DP;
         boolean exam = frame.optBoolean("exam");
-        boolean dark = night(c);
+        WidgetPalette pal = new WidgetPalette(c, snap.optString("theme", "system"));
+        pal.background(v, R.id.w_root, R.drawable.widget_bg_light, R.drawable.widget_bg_dark);
 
         // Rows: class or exam rows, with today's statuses (queued taps win).
         JSONArray all = frame.optJSONArray("rows");
@@ -197,8 +176,6 @@ public class CampusWidget extends AppWidgetProvider {
             statuses.remove(drop);
         }
 
-        Context lightCtx = themed(c, false);
-        Context darkCtx = themed(c, true);
         JSONObject colors = snap.optJSONObject("colors");
         for (int i = 0; i < rows.size(); i++) {
             JSONObject r = rows.get(i);
@@ -207,28 +184,37 @@ public class CampusWidget extends AppWidgetProvider {
             boolean ended = r.optBoolean("ended");
             RemoteViews row = new RemoteViews(pkg, R.layout.widget_row);
             row.setViewVisibility(R.id.row_line, i == 0 ? View.GONE : View.VISIBLE);
+            pal.fill(row, R.id.row_line, R.color.w_line);
+            pal.text(row, R.id.row_day, R.color.w_ink2);
+            pal.text(row, R.id.row_code, R.color.w_ink);
+            pal.text(row, R.id.row_room, R.color.w_ink2);
+            pal.text(row, R.id.row_quiz, R.color.w_urg);
+            pal.text(row, R.id.row_present, R.color.w_ink);
+            pal.text(row, R.id.row_absent, R.color.w_ink);
+            pal.background(row, R.id.row_quiz, R.drawable.widget_pill_quiz_light, R.drawable.widget_pill_quiz_dark);
+            pal.background(row, R.id.row_present, R.drawable.widget_pill_sand_light, R.drawable.widget_pill_sand_dark);
+            pal.background(row, R.id.row_absent, R.drawable.widget_pill_sand_light, R.drawable.widget_pill_sand_dark);
             if (exam) {
                 row.setViewVisibility(R.id.row_day, View.VISIBLE);
                 row.setTextViewText(R.id.row_day, r.optString("day"));
             }
             row.setTextViewText(R.id.row_time, r.optString("time"));
             int timeColor = r.optBoolean("next") ? R.color.w_link : R.color.w_ink2;
-            setColor(row, R.id.row_time, lightCtx.getColor(timeColor), darkCtx.getColor(timeColor), dark);
+            pal.text(row, R.id.row_time, timeColor);
             String course = r.optString("course");
             row.setTextViewText(R.id.row_code, course);
             row.setTextViewText(R.id.row_room, r.optString("room"));
             JSONArray pair = colors == null ? null : colors.optJSONArray(course);
-            int dotLight = lightCtx.getColor(R.color.w_ink3);
-            int dotDark = darkCtx.getColor(R.color.w_ink3);
+            boolean dotSet = false;
             if (pair != null) {
                 try {
-                    dotLight = Color.parseColor(pair.optString(0));
-                    dotDark = Color.parseColor(pair.optString(1));
+                    pal.textRaw(row, R.id.row_dot, Color.parseColor(pair.optString(0)), Color.parseColor(pair.optString(1)));
+                    dotSet = true;
                 } catch (IllegalArgumentException ignored) {
-                    // keep the grey dot
+                    // falls back to the grey dot
                 }
             }
-            setColor(row, R.id.row_dot, dotLight, dotDark, dark);
+            if (!dotSet) pal.text(row, R.id.row_dot, R.color.w_ink3);
             if (r.optBoolean("quiz")) row.setViewVisibility(R.id.row_quiz, View.VISIBLE);
 
             boolean canMark = !exam && ended && status == null && !id.isEmpty();
@@ -246,6 +232,7 @@ public class CampusWidget extends AppWidgetProvider {
         boolean showEmpty = rows.isEmpty() && !empty.isEmpty();
         v.setViewVisibility(R.id.w_empty, showEmpty ? View.VISIBLE : View.GONE);
         if (showEmpty) v.setTextViewText(R.id.w_empty, empty);
+        pal.text(v, R.id.w_empty, R.color.w_ink2);
 
         for (int i = 0; i < needCount; i++) {
             JSONObject n = needs.optJSONObject(i);
@@ -253,6 +240,8 @@ public class CampusWidget extends AppWidgetProvider {
             RemoteViews line = new RemoteViews(pkg, R.layout.widget_need);
             line.setTextViewText(R.id.need_text, n.optString("text"));
             line.setTextViewText(R.id.need_value, n.optString("value"));
+            pal.text(line, R.id.need_text, R.color.w_urg);
+            pal.text(line, R.id.need_value, R.color.w_urg);
             v.addView(R.id.w_needs, line);
         }
 
@@ -260,6 +249,9 @@ public class CampusWidget extends AppWidgetProvider {
             v.setViewVisibility(R.id.w_meal, View.GONE);
         } else {
             v.setViewVisibility(R.id.w_meal, View.VISIBLE);
+            pal.background(v, R.id.w_meal, R.drawable.widget_meal_card_light, R.drawable.widget_meal_card_dark);
+            pal.text(v, R.id.w_meal_name, R.color.w_peach_ink);
+            pal.text(v, R.id.w_meal_items, R.color.w_meal_items);
             String name = meal.optString("name") + "  " + meal.optString("time");
             String items = meal.isNull("items") ? "" : meal.optString("items");
             if (compact) {
