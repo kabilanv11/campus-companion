@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="w_canvas">#0b0a0f</color>
+    <color name="w_ink">#f4f2f7</color>
+    <color name="w_ink2">#b4b0bd</color>
+    <color name="w_ink3">#75717f</color>
+    <color name="w_line">#25222c</color>
+    <color name="w_sand">#221f29</color>
+    <color name="w_link">#7fd4d0</color>
+    <color name="w_peach">#0f2e2e</color>
+    <color name="w_peach_ink">#7fd4d0</color>
+    <color name="w_meal_items">#f4f2f7</color>
+    <color name="w_urg">#ff6b6b</color>
+    <color name="w_urg_tint">#21ff6b6b</color>
+</resources>

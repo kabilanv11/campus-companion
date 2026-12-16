@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home-screen widget colours, from docs/design.md (light). Dark values are in values-night. -->
+<resources>
+    <color name="w_canvas">#f2f5f4</color>
+    <color name="w_ink">#18201f</color>
+    <color name="w_ink2">#56605e</color>
+    <color name="w_ink3">#8e9896</color>
+    <color name="w_line">#e0e6e5</color>
+    <color name="w_sand">#e2e9e8</color>
+    <color name="w_link">#0c6b6d</color>
+    <color name="w_peach">#d5ebe8</color>
+    <color name="w_peach_ink">#0b3a3b</color>
+    <color name="w_meal_items">#0b3a3b</color>
+    <color name="w_urg">#d23a2b</color>
+    <color name="w_urg_tint">#21d23a2b</color>
+</resources>
