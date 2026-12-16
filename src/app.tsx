@@ -23,6 +23,8 @@ import { App as CapApp } from '@capacitor/app'
 import { refreshWidget } from '@/native/widget'
 
 const SYNC_EVERY_MS = 30 * 60 * 1000
+/** While the app is open, look for new data this often: one small GitHub call when nothing changed. */
+const PULL_EVERY_MS = 60 * 1000
 
 /** Android app: offers a newer APK from GitHub on open and on return, and handles the back button. */
 function useNativeShell() {
@@ -56,13 +58,13 @@ function useNativeShell() {
   }, [])
 }
 
-/** Syncs with the data repo on open, on return to the app, and every 30 minutes while it is open. */
+/** Syncs with the data repo on open, on return to the app, and every minute while it is open. */
 function useDataSync() {
   useEffect(() => {
     void syncNow()
     const onVisible = () => document.visibilityState === 'visible' && void syncNow()
     document.addEventListener('visibilitychange', onVisible)
-    const id = setInterval(() => void syncNow(), SYNC_EVERY_MS)
+    const id = setInterval(() => document.visibilityState === 'visible' && void syncNow(), PULL_EVERY_MS)
     return () => {
       document.removeEventListener('visibilitychange', onVisible)
       clearInterval(id)

@@ -64,12 +64,12 @@ describe('widget snapshot: class days', () => {
     expect(mealAt('2026-10-14', 15 * 60, referenceData)?.name).toBe('Snacks')
   })
 
-  it('needs-you lines: a course that can’t miss another, and earlier unmarked classes', () => {
+  it('needs-you lines: a course that can’t miss another, but no line for earlier unmarked classes', () => {
     const mpi = termSessions('2026-10-31', ctx()).filter((x) => x.course === 'MPI').slice(0, 4)
     const absences = mpi.map((x) => mark(x.id, 'absent'))
     const f = frame(snap(at('2026-10-14', '09:00'), referenceData, absences), '2026-10-14', '09:00')
     expect(f.needs.map((n) => n.text)).toContain('MPI can’t miss another')
-    expect(f.needs.some((n) => /earlier class/.test(n.text))).toBe(true)
+    expect(f.needs.some((n) => /earlier class/.test(n.text))).toBe(false)
   })
   it('needs-you lines: quizzes, exams and work due, ahead of attendance, until a quiz starts', () => {
     const quiz: ExamItem = { id: 'mac-quiz-4', type: 'quiz', title: 'MAC quiz 4', course: 'MAC', date: '2026-10-16', time: '17:35' }

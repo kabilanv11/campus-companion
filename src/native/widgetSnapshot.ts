@@ -5,7 +5,7 @@
 import type { ReferenceData } from '@/data'
 import type { ExamItem } from '@/data/types'
 import type { CourseOverride, SessionKind, SessionStatus, StoredSession, Task } from '@/db/schema'
-import { attendanceByCourse, unmarked } from '@/domain/attendance'
+import { attendanceByCourse } from '@/domain/attendance'
 import { noClassReason, termOf } from '@/domain/calendar'
 import { needsYou } from '@/domain/tasks'
 import { mealsForDate, MEAL_LABEL } from '@/domain/meals'
@@ -149,10 +149,6 @@ function needsFor(date: string, minutes: number, ctx: SessionContext, tasks: Tas
     else if (a.display.kind === 'cantMiss') out.push({ text: `${a.course} can’t miss another`, value: '0' })
     else if (a.display.urgent) out.push({ text: `${a.course} can miss 1 more`, value: '1' })
   }
-  // Classes from the last two days that were never marked: the widget only marks today's.
-  const asOf = istInstant(date, fromMinutes(Math.min(minutes, 23 * 60 + 59)))
-  const earlier = [2, 1].flatMap((n) => unmarked(sessionsForDate(addDays(date, -n), ctx).filter((s) => s.status !== 'cancelled'), asOf))
-  if (earlier.length) out.push({ text: earlier.length === 1 ? 'An earlier class to mark' : `${earlier.length} earlier classes to mark`, value: String(earlier.length) })
   return out
 }
 
