@@ -1,0 +1,257 @@
+package in.kabilan.campus;
+
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProvider;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.View;
+import android.widget.RemoteViews;
+import java.util.ArrayList;
+import java.util.List;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * The home-screen widget (design.md, "Home-screen widget", option 1 List). It draws the frame of the
+ * app's snapshot that is in force now and sets an alarm for the next one, so it stays right while the
+ * app is closed. Present and Absent go to {@link WidgetActions}.
+ */
+public class CampusWidget extends AppWidgetProvider {
+
+    static final String ACTION_TICK = "in.kabilan.campus.widget.TICK";
+
+    /** Below this height (dp) the widget is the 4x2 size. */
+    private static final int COMPACT_BELOW_DP = 200;
+
+    @Override
+    public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+        for (int id : ids) render(c, m, id);
+        scheduleNext(c);
+    }
+
+    @Override
+    public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle options) {
+        render(c, m, id);
+    }
+
+    @Override
+    public void onDisabled(Context c) {
+        AlarmManager am = c.getSystemService(AlarmManager.class);
+        if (am != null) am.cancel(tickIntent(c));
+    }
+
+    /** Redraws every placed widget and sets the next alarm. */
+    static void updateAll(Context c) {
+        AppWidgetManager m = AppWidgetManager.getInstance(c);
+        int[] ids = m.getAppWidgetIds(new ComponentName(c, CampusWidget.class));
+        for (int id : ids) render(c, m, id);
+        if (ids.length > 0) scheduleNext(c);
+    }
+
+    private static PendingIntent tickIntent(Context c) {
+        Intent i = new Intent(c, WidgetActions.class).setAction(ACTION_TICK);
+        return PendingIntent.getBroadcast(c, 1, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private static void scheduleNext(Context c) {
+        JSONObject snap = WidgetStore.snapshot(c);
+        AlarmManager am = c.getSystemService(AlarmManager.class);
+        if (snap == null || am == null) return;
+        long now = System.currentTimeMillis();
+        long next = snap.optLong("until", 0);
+        JSONArray frames = snap.optJSONArray("frames");
+        if (frames != null) {
+            for (int i = 0; i < frames.length(); i++) {
+                long at = frames.optJSONObject(i).optLong("at");
+                if (at > now && at < next) next = at;
+            }
+        }
+        if (next <= now) return;
+        am.setAndAllowWhileIdle(AlarmManager.RTC, next + 1000, tickIntent(c));
+    }
+
+    private static boolean night(Context c) {
+        return (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    private static PendingIntent openApp(Context c) {
+        Intent i = new Intent(c, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        return PendingIntent.getActivity(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private static PendingIntent markIntent(Context c, String id, String status) {
+        Intent i = new Intent(c, WidgetActions.class)
+            .setAction(WidgetActions.ACTION_MARK)
+            .setData(Uri.parse("campus://mark/" + Uri.encode(id) + "/" + status))
+            .putExtra("id", id)
+            .putExtra("status", status);
+        return PendingIntent.getBroadcast(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private static JSONObject frameAt(JSONObject snap, long now) {
+        JSONArray frames = snap.optJSONArray("frames");
+        JSONObject pick = null;
+        if (frames == null) return null;
+        for (int i = 0; i < frames.length(); i++) {
+            JSONObject f = frames.optJSONObject(i);
+            if (f != null && f.optLong("at") <= now) pick = f;
+        }
+        return pick;
+    }
+
+    static void render(Context c, AppWidgetManager m, int widgetId) {
+        String pkg = c.getPackageName();
+        RemoteViews v = new RemoteViews(pkg, R.layout.widget_root);
+        v.removeAllViews(R.id.w_rows);
+        v.removeAllViews(R.id.w_needs);
+        v.setOnClickPendingIntent(R.id.w_root, openApp(c));
+
+        JSONObject snap = WidgetStore.snapshot(c);
+        long now = System.currentTimeMillis();
+        JSONObject frame = snap == null || now >= snap.optLong("until", 0) ? null : frameAt(snap, now);
+        if (frame == null) {
+            v.setViewVisibility(R.id.w_meal, View.GONE);
+            v.setViewVisibility(R.id.w_empty, View.VISIBLE);
+            v.setTextViewText(R.id.w_empty, snap == null ? "Open Campus once to set up the widget." : "Open Campus to refresh.");
+            m.updateAppWidget(widgetId, v);
+            return;
+        }
+
+        Bundle opts = m.getAppWidgetOptions(widgetId);
+        int heightDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
+        if (heightDp <= 0) heightDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 282);
+        boolean compact = heightDp < COMPACT_BELOW_DP;
+        boolean exam = frame.optBoolean("exam");
+        boolean dark = night(c);
+
+        // Rows: class or exam rows, with today's statuses (queued taps win).
+        JSONArray all = frame.optJSONArray("rows");
+        List<JSONObject> rows = new ArrayList<>();
+        List<String> statuses = new ArrayList<>();
+        if (all != null) {
+            for (int i = 0; i < all.length(); i++) {
+                JSONObject r = all.optJSONObject(i);
+                if (r == null) continue;
+                String id = r.optString("id", "");
+                String status = id.isEmpty() ? null : WidgetStore.statusFor(c, snap, id);
+                if ("cancelled".equals(status)) continue;
+                boolean ended = r.optBoolean("ended");
+                if (compact) {
+                    if (exam && ended) continue;
+                    if (!exam && ended && status != null) continue;
+                }
+                rows.add(r);
+                statuses.add(status);
+            }
+        }
+        if (compact && exam) {
+            while (rows.size() > 2) {
+                rows.remove(rows.size() - 1);
+                statuses.remove(statuses.size() - 1);
+            }
+        }
+
+        // Needs-you lines: two at 4x3, one at 4x2.
+        JSONArray needs = frame.optJSONArray("needs");
+        int needCount = needs == null ? 0 : Math.min(needs.length(), compact ? 1 : 2);
+
+        // Fit: drop the earliest finished rows first, then the earliest of the rest.
+        JSONObject meal = frame.optJSONObject("meal");
+        int mealDp = meal == null ? 0 : compact ? 38 : 66;
+        int roomDp = heightDp - 22 - mealDp - needCount * 22;
+        int maxRows = Math.max(1, roomDp / 33);
+        while (rows.size() > maxRows) {
+            int drop = 0;
+            for (int i = 0; i < rows.size(); i++) {
+                JSONObject r = rows.get(i);
+                if (r.optBoolean("ended") && (exam || statuses.get(i) != null)) {
+                    drop = i;
+                    break;
+                }
+            }
+            rows.remove(drop);
+            statuses.remove(drop);
+        }
+
+        int ink3 = c.getColor(R.color.w_ink3);
+        int ink2 = c.getColor(R.color.w_ink2);
+        int link = c.getColor(R.color.w_link);
+        JSONObject colors = snap.optJSONObject("colors");
+        for (int i = 0; i < rows.size(); i++) {
+            JSONObject r = rows.get(i);
+            String status = statuses.get(i);
+            String id = r.optString("id", "");
+            boolean ended = r.optBoolean("ended");
+            RemoteViews row = new RemoteViews(pkg, R.layout.widget_row);
+            row.setViewVisibility(R.id.row_line, i == 0 ? View.GONE : View.VISIBLE);
+            if (exam) {
+                row.setViewVisibility(R.id.row_day, View.VISIBLE);
+                row.setTextViewText(R.id.row_day, r.optString("day"));
+            }
+            row.setTextViewText(R.id.row_time, r.optString("time"));
+            row.setTextColor(R.id.row_time, r.optBoolean("next") ? link : ink2);
+            String course = r.optString("course");
+            row.setTextViewText(R.id.row_code, course);
+            row.setTextViewText(R.id.row_room, r.optString("room"));
+            JSONArray pair = colors == null ? null : colors.optJSONArray(course);
+            int dot = ink3;
+            if (pair != null) {
+                try {
+                    dot = Color.parseColor(pair.optString(dark ? 1 : 0));
+                } catch (IllegalArgumentException ignored) {
+                    dot = ink3;
+                }
+            }
+            row.setTextColor(R.id.row_dot, dot);
+            if (r.optBoolean("quiz")) row.setViewVisibility(R.id.row_quiz, View.VISIBLE);
+
+            boolean canMark = !exam && ended && status == null && !id.isEmpty();
+            if (canMark) {
+                row.setViewVisibility(R.id.row_present, View.VISIBLE);
+                row.setViewVisibility(R.id.row_absent, View.VISIBLE);
+                row.setOnClickPendingIntent(R.id.row_present, markIntent(c, id, "present"));
+                row.setOnClickPendingIntent(R.id.row_absent, markIntent(c, id, "absent"));
+            }
+            if (ended && (exam || status != null)) row.setFloat(R.id.row, "setAlpha", 0.45f);
+            v.addView(R.id.w_rows, row);
+        }
+
+        String empty = frame.optString("empty", "");
+        boolean showEmpty = rows.isEmpty() && !empty.isEmpty();
+        v.setViewVisibility(R.id.w_empty, showEmpty ? View.VISIBLE : View.GONE);
+        if (showEmpty) v.setTextViewText(R.id.w_empty, empty);
+
+        for (int i = 0; i < needCount; i++) {
+            JSONObject n = needs.optJSONObject(i);
+            if (n == null) continue;
+            RemoteViews line = new RemoteViews(pkg, R.layout.widget_need);
+            line.setTextViewText(R.id.need_text, n.optString("text"));
+            line.setTextViewText(R.id.need_value, n.optString("value"));
+            v.addView(R.id.w_needs, line);
+        }
+
+        if (meal == null) {
+            v.setViewVisibility(R.id.w_meal, View.GONE);
+        } else {
+            v.setViewVisibility(R.id.w_meal, View.VISIBLE);
+            String name = meal.optString("name") + "  " + meal.optString("time");
+            String items = meal.isNull("items") ? "" : meal.optString("items");
+            if (compact) {
+                v.setTextViewText(R.id.w_meal_name, items.isEmpty() ? name : meal.optString("name") + " · " + items);
+                v.setViewVisibility(R.id.w_meal_items, View.GONE);
+            } else {
+                v.setTextViewText(R.id.w_meal_name, name);
+                v.setViewVisibility(R.id.w_meal_items, items.isEmpty() ? View.GONE : View.VISIBLE);
+                v.setTextViewText(R.id.w_meal_items, items);
+            }
+        }
+        m.updateAppWidget(widgetId, v);
+    }
+}

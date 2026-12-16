@@ -20,6 +20,7 @@ import { Settings } from '@/screens/Settings'
 import { syncNow } from '@/sync/engine'
 import { checkForUpdate, installUpdate, isNative, type AvailableUpdate } from '@/native/updater'
 import { App as CapApp } from '@capacitor/app'
+import { refreshWidget } from '@/native/widget'
 
 const SYNC_EVERY_MS = 30 * 60 * 1000
 
@@ -69,6 +70,26 @@ function useDataSync() {
   }, [])
 }
 
+/** Android app: hands the home-screen widget a fresh snapshot and takes its taps, on open and after each change. */
+function useWidget() {
+  const records = useLiveQuery(() => Promise.all([db.sessions.toArray(), db.courseOverrides.toArray()]))
+  useEffect(() => {
+    if (!isNative()) return
+    const onVisible = () => document.visibilityState === 'visible' && void refreshWidget()
+    document.addEventListener('visibilitychange', onVisible)
+    const id = setInterval(() => void refreshWidget(), SYNC_EVERY_MS)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      clearInterval(id)
+    }
+  }, [])
+  useEffect(() => {
+    if (!isNative() || !records) return
+    const t = setTimeout(() => void refreshWidget(), 400)
+    return () => clearTimeout(t)
+  }, [records])
+}
+
 export function App() {
   const { route, go, back } = useRouter()
   const [captureOpen, setCaptureOpen] = useState(false)
@@ -93,6 +114,7 @@ export function App() {
   usePersistentStorage()
   useDataSync()
   useNativeShell()
+  useWidget()
 
   const { needRefresh, reload } = useAppUpdate()
   useEffect(() => {

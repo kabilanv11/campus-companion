@@ -1,3 +1,4 @@
+import { refreshWidget } from '@/native/widget'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { AppSettings } from '@/db/schema'
@@ -32,6 +33,7 @@ export function SyncSection({ settings, nowMs }: { settings: AppSettings; nowMs:
           const v = new FormData(e.currentTarget).get('token')?.toString().trim()
           if (!v) return
           token.set(v)
+          void refreshWidget()
           setHas(true)
           void run()
         }}
@@ -61,6 +63,7 @@ export function SyncSection({ settings, nowMs }: { settings: AppSettings; nowMs:
         className="justify-self-start text-label font-semibold text-link"
         onClick={() => {
           token.set(null)
+          void refreshWidget()
           setHas(false)
         }}
       >
