@@ -10,7 +10,8 @@
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "widget-snapshot": "vite build --config vite.snapshot.config.ts --logLevel warn && node dist-snapshot/widget-snapshot.js"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",

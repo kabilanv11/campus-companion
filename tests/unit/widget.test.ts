@@ -78,7 +78,7 @@ describe('widget snapshot: class days', () => {
     const tasks = [essay, ...examTasks([quiz, later], [])]
     const s = buildWidgetSnapshot({ now: at('2026-10-14', '09:00'), data: referenceData, stored: [], overrides: [], tasks })
     const wed = frame(s, '2026-10-14', '09:00').needs
-    expect(wed.slice(0, 2)).toEqual([{ text: 'ODC essay', value: 'Overdue' }, { text: 'MAC quiz 4', value: 'Fri 16' }])
+    expect(wed.slice(0, 2)).toEqual([{ text: 'ODC essay', value: 'Overdue', task: 't1' }, { text: 'MAC quiz 4', value: 'Fri 16', task: 'mail:mac-quiz-4' }])
     expect(wed.some((n) => n.text === 'OM exam')).toBe(false)
     expect(frame(s, '2026-10-15', '09:00').needs.find((n) => n.text === 'MAC quiz 4')?.value).toBe('Tomorrow')
     expect(frame(s, '2026-10-16', '17:00').needs.find((n) => n.text === 'MAC quiz 4')?.value).toBe('5:35')

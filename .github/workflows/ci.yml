@@ -18,6 +18,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Widget snapshot builds (used by the data repo's Action)
+        run: mkdir -p /tmp/campus-data && npm run widget-snapshot -- /tmp/campus-data
 
   e2e:
     if: github.event_name == 'pull_request'
