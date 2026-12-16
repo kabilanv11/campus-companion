@@ -20,7 +20,7 @@ export function Calendar({ onBack }: { onBack: () => void }) {
 
   return (
     <Page>
-      <BackLink label="More" onClick={onBack} />
+      <BackLink label="Back" onClick={onBack} />
       <PageTitle>Academic calendar</PageTitle>
       <div className="mt-4">
         <Segmented

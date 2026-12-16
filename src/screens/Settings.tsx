@@ -34,7 +34,7 @@ export function Settings({ theme, onTheme, onBack }: { theme: ThemeSetting; onTh
 
   return (
     <Page>
-      <BackLink label="More" onClick={onBack} />
+      <BackLink label="Back" onClick={onBack} />
       <PageTitle>Settings</PageTitle>
 
       <Section title="Appearance">

@@ -1,0 +1,56 @@
+name: Android
+
+# Builds the APK on every PR (to prove it builds) and on main publishes it as release v<run number>.
+# The app checks that release when it opens and offers to install a newer one.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - name: Build web app for Android
+        run: npm run build
+        env:
+          CAPACITOR: '1'
+          VERCEL_ENV: production
+      - run: npx cap sync android
+      - name: Build signed APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PversionCode=${{ github.run_number }}
+      - run: cp android/app/build/outputs/apk/release/app-release.apk campus.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: campus-apk
+          path: campus.apk
+          retention-days: 14
+      - name: Publish release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ github.run_number }}" campus.apk \
+            --title "Campus ${{ github.run_number }}" \
+            --notes "Built from ${GITHUB_SHA::7}. Open the app to install, or download campus.apk here." \
+            --latest
